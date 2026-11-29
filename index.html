@@ -26,12 +26,12 @@ canvas{max-width:100%;max-height:100%;display:block;border:3px solid #444}
   <canvas id="c" width="800" height="400"></canvas>
   <div id="lobby">
     <h2>ТАНКИ: КООПЕРАТИВ НА ДВОИХ</h2>
-    <button type="button" class="l-btn" id="btn-host">1. СОЗДАТЬ КОМНАТУ (БРИТАНЕЦ)</button>
+    <button type="button" class="l-btn" onclick="hostRoom()">1. СОЗДАТЬ КОМНАТУ (БРИТАНЕЦ)</button>
     <div style="margin:6px 0;display:flex;gap:8px;align-items:center">
       <input type="tel" id="code-in" maxlength="4" placeholder="КОД">
-      <button type="button" class="l-btn" style="width:130px;margin:0;background:#258" id="btn-join">2. ВОЙТИ</button>
+      <button type="button" class="l-btn" style="width:130px;margin:0;background:#258" onclick="joinRoom()">2. ВОЙТИ</button>
     </div>
-    <button type="button" class="l-btn" style="background:#555;font-size:13px;padding:8px" id="btn-solo">ИГРАТЬ ОДНОМУ (ТЕСТ)</button>
+    <button type="button" class="l-btn" style="background:#555;font-size:13px;padding:8px" onclick="startGame('solo')">ИГРАТЬ ОДНОМУ (ТЕСТ)</button>
     <div id="status">Выберите режим для старта</div>
   </div>
 </div>
@@ -153,14 +153,6 @@ function joinRoom(){
   createRTC(false,code).catch(()=>{statusEl.textContent='Ошибка подключения!'});
 }
 
-function bindTap(id,fn){
-  const el=document.getElementById(id);
-  el.addEventListener('click',fn);
-  el.addEventListener('touchend',e=>{e.preventDefault();fn()});
-}
-bindTap('btn-host',hostRoom);
-bindTap('btn-join',joinRoom);
-bindTap('btn-solo',()=>startGame('solo'));
 function drawHeart(X,Y,full){
   x.fillStyle="#000";
   x.fillRect(X+4,Y,8,4);x.fillRect(X+20,Y,8,4);
@@ -249,7 +241,6 @@ function drawItal(X,Y,dir,type){
   }
   x.restore();
 }
-
 function drawWaterfall(wx,wy,w,h){
   x.fillStyle="#3c4c48";x.fillRect(wx-6,wy-6,w+12,48);
   x.fillStyle="#1a2220";x.fillRect(wx,wy,w,40);
@@ -270,6 +261,7 @@ function drawDoor(dx,dy){
   x.fillStyle="#5c6c68";x.fillRect(dx+6,dy+6,24,103);x.fillRect(dx+34,dy+6,24,103);
   x.fillStyle="#fc0";x.fillRect(dx+22,dy+56,4,4);
 }
+
 function drawLevel(){
   x.fillStyle="#6c7854";x.fillRect(0,0,3000,130);
   x.fillStyle="#546044";x.fillRect(0,130,3000,15);
