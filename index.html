@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>HomeAnimations: Онлайн Кооператив</title>
-<script src="https://unpkg.com..."></script>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;margin:0;padding:0;image-rendering:pixelated}
 body{background:#111;color:#fff;font-family:'Courier New',monospace;overflow:hidden;display:flex;flex-direction:column;height:100vh}
@@ -46,7 +45,7 @@ canvas{max-width:100%;max-height:100%;display:block;border:3px solid #444}
 <script>
 const c=document.getElementById('c'),x=c.getContext('2d');
 const lobby=document.getElementById('lobby'),statusEl=document.getElementById('status');
-let role='solo',peer=null,conn=null,roomCode='';
+let role='solo',dc=null,pc=null,roomCode='',friendConnected=0;
 let k={l:0,r:0,j:0,f:0},rk={l:0,r:0,j:0,f:0};
 let tick=0,cam=2200,titleTimer=0,bul=[],ebul=[],gateOpen=0,gateY=0,win=0;
 
@@ -67,47 +66,91 @@ function startGame(r){
   titleTimer=150;
 }
 
-function hostRoom(){
-  if(typeof Peer==='undefined'){
-    statusEl.textContent='Сеть недоступна! Нажмите "ИГРАТЬ ОДНОМУ"';
-    return;
+async function createRTC(isHost,code){
+  const ice={iceServers:[{urls:'stun:://google.com'},{urls:'stun:://google.com'}]};
+  pc=new RTCPeerConnection(ice);
+  const topic='ha-tanks-coop-'+code;
+
+  if(isHost){
+    dc=pc.createDataChannel('game',{ordered:false,maxRetransmits:0});
+    setupDC();
+    const offer=await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await new Promise(r=>{
+      if(pc.iceGatheringState==='complete')r();
+      else pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')r()};
+      setTimeout(r,2500);
+    });
+    const es=new EventSource('https://ntfy.sh');
+    es.onmessage=async e=>{
+      try{
+        const msg=JSON.parse(JSON.parse(e.data).message);
+        if(msg.type==='need_offer'){
+          await fetch('https://ntfy.sh,{method:'POST',body:JSON.stringify({type:'offer',sdp:pc.localDescription})});
+        }else if(msg.type==='answer'&&!pc.currentRemoteDescription){
+          await pc.setRemoteDescription(msg.sdp);
+          es.close();
+        }
+      }catch(err){}
+    };
+    await fetch('https://ntfy.sh,{method:'POST',body:JSON.stringify({type:'offer',sdp:pc.localDescription})});
+  }else{
+    pc.ondatachannel=e=>{dc=e.channel;setupDC()};
+    const es=new EventSource('https://ntfy.sh');
+    es.onmessage=async e=>{
+      try{
+        const msg=JSON.parse(JSON.parse(e.data).message);
+        if(msg.type==='offer'&&!pc.currentRemoteDescription){
+          await pc.setRemoteDescription(msg.sdp);
+          const ans=await pc.createAnswer();
+          await pc.setLocalDescription(ans);
+          await new Promise(r=>{
+            if(pc.iceGatheringState==='complete')r();
+            else pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')r()};
+            setTimeout(r,2500);
+          });
+          await fetch('https://ntfy.sh,{method:'POST',body:JSON.stringify({type:'answer',sdp:pc.localDescription})});
+          es.close();
+        }
+      }catch(err){}
+    };
+    setTimeout(()=>{
+      fetch('https://ntfy.sh,{method:'POST',body:JSON.stringify({type:'need_offer'})});
+    },400);
   }
-  roomCode=Math.floor(1000+Math.random()*9000).toString();
-  statusEl.textContent='Подключение к серверу...';
-  peer=new Peer('ha-tank-'+roomCode);
-  peer.on('open',()=>{
+}
+
+function setupDC(){
+  dc.onopen=()=>{
+    friendConnected=1;
     p2.online=1;
-    startGame('host');
-  });
-  peer.on('connection',cConn=>{
-    conn=cConn;
-    conn.on('data',data=>{if(data&&data.k)rk=data.k});
-  });
-  peer.on('error',err=>{statusEl.textContent='Ошибка сети: '+err.type});
+    if(role==='guest')startGame('guest');
+  };
+  dc.onmessage=e=>{
+    try{
+      const data=JSON.parse(e.data);
+      if(role==='host'&&data.k)rk=data.k;
+      if(role==='guest'&&data.p1){
+        p1=data.p1;p2=data.p2;enemies=data.enemies;
+        bul=data.bul;ebul=data.ebul;gateOpen=data.gateOpen;gateY=data.gateY;win=data.win;
+      }
+    }catch(err){}
+  };
+}
+
+function hostRoom(){
+  roomCode=Math.floor(1000+Math.random()*9000).toString();
+  p2.online=1;
+  startGame('host');
+  createRTC(true,roomCode).catch(()=>{});
 }
 
 function joinRoom(){
-  if(typeof Peer==='undefined'){
-    statusEl.textContent='Сеть недоступна! Нажмите "ИГРАТЬ ОДНОМУ"';
-    return;
-  }
   let code=document.getElementById('code-in').value.trim();
   if(code.length!==4){statusEl.textContent='Введите 4 цифры кода!';return}
-  statusEl.textContent='Поиск комнаты '+code+'...';
-  peer=new Peer();
-  peer.on('open',()=>{
-    conn=peer.connect('ha-tank-'+code);
-    conn.on('open',()=>{
-      p2.online=1;
-      startGame('guest');
-    });
-    conn.on('data',state=>{
-      if(!state)return;
-      p1=state.p1;p2=state.p2;enemies=state.enemies;
-      bul=state.bul;ebul=state.ebul;gateOpen=state.gateOpen;gateY=state.gateY;win=state.win;
-    });
-  });
-  peer.on('error',()=>{statusEl.textContent='Комната не найдена! Проверьте код.'});
+  statusEl.textContent='Подключение к комнате '+code+'...';
+  role='guest';
+  createRTC(false,code).catch(()=>{statusEl.textContent='Ошибка подключения!'});
 }
 
 function bindTap(id,fn){
@@ -118,7 +161,6 @@ function bindTap(id,fn){
 bindTap('btn-host',hostRoom);
 bindTap('btn-join',joinRoom);
 bindTap('btn-solo',()=>startGame('solo'));
-
 function drawHeart(X,Y,full){
   x.fillStyle="#000";
   x.fillRect(X+4,Y,8,4);x.fillRect(X+20,Y,8,4);
@@ -228,10 +270,30 @@ function drawDoor(dx,dy){
   x.fillStyle="#5c6c68";x.fillRect(dx+6,dy+6,24,103);x.fillRect(dx+34,dy+6,24,103);
   x.fillStyle="#fc0";x.fillRect(dx+22,dy+56,4,4);
 }
-
 function drawLevel(){
   x.fillStyle="#6c7854";x.fillRect(0,0,3000,130);
   x.fillStyle="#546044";x.fillRect(0,130,3000,15);
+  x.fillStyle="#5c746c";x.fillRect(0,145,3000,195);
+  x.fillStyle="#c8964c";x.fillRect(0,0,3000,14);
+  x.fillStyle="#1a1814";
+  for(let i=0;i<3000;i+=32){
+    x.beginPath();x.moveTo(i,0);x.lineTo(i+16,0);x.lineTo(i+8,14);x.lineTo(i-8,14);x.fill();
+  }
+  x.fillStyle="#000";x.fillRect(0,14,3000,3);
+
+  x.fillStyle="#4c625a";x.fillRect(2620,145,380,195);
+  drawWaterfall(2680,185,48,140);
+  x.fillStyle="#465852";x.fillRect(2300,205,260,135);
+  x.fillStyle="#34443e";x.font="bold 38px Courier New";
+  x.fillText("46 / / M e l i l l",2315,265);
+
+  x.fillStyle="#688078";x.fillRect(1980,120,140,220);
+  x.fillStyle="#94a89e";x.font="bold 72px Courier New";
+  x.fillText("15",2010,210);
+
+  drawDoor(1460,225);
+  x.fillStyle="#485c54";x.fillRect(1650,180,120,160);
+
   x.fillStyle="#647c74";x.fillRect(780,135,480,205);
   drawWaterfall(830,180,48,145);
   drawWaterfall(930,180,48,145);
@@ -279,7 +341,7 @@ function update(){
   if(titleTimer>0)titleTimer--;
 
   if(role==='guest'){
-    if(conn&&conn.open)conn.send({k});
+    if(dc&&dc.readyState==='open')dc.send(JSON.stringify({k}));
     let focusX=p2.hp>0?p2.x:p1.x;
     cam=Math.max(0,Math.min(2200,focusX-500));
     return;
@@ -340,8 +402,8 @@ function update(){
     if(p2.online){p2.hp=3;p2.x=2900}
   }
 
-  if(role==='host'&&conn&&conn.open){
-    conn.send({p1,p2,enemies,bul,ebul,gateOpen,gateY,win});
+  if(role==='host'&&dc&&dc.readyState==='open'){
+    dc.send(JSON.stringify({p1,p2,enemies,bul,ebul,gateOpen,gateY,win}));
   }
 
   let focusX=p1.hp>0?p1.x:p2.x;
@@ -372,7 +434,7 @@ function draw(){
   if(role==='host'){
     x.fillStyle="rgba(0,0,0,0.65)";x.fillRect(280,18,240,28);
     x.fillStyle="#5f0";x.font="bold 16px Courier New";x.textAlign="center";
-    x.fillText(conn&&conn.open?"ДРУГ В ИГРЕ!":"КОД КОМНАТЫ: "+roomCode,400,37);
+    x.fillText(friendConnected?"ДРУГ В ИГРЕ!":"КОД КОМНАТЫ: "+roomCode,400,37);
     x.textAlign="left";
   }
 
