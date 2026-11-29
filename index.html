@@ -10,15 +10,15 @@
 body{background:#111;color:#fff;font-family:'Courier New',monospace;overflow:hidden;display:flex;flex-direction:column;height:100vh}
 #wrap{position:relative;flex:1;display:flex;justify-content:center;align-items:center;background:#000}
 canvas{max-width:100%;max-height:100%;display:block;border:3px solid #444}
-#lobby{position:absolute;inset:0;background:rgba(0,20,60,.95);display:flex;flex-direction:column;justify-content:center;align-items:center;padding:15px;text-align:center;z-index:10}
-#lobby h2{color:#5f0;margin-bottom:10px;font-size:20px}
-.l-btn{background:#2e8b57;color:#fff;border:3px solid #fff;padding:12px 20px;font-size:16px;font-weight:bold;border-radius:8px;margin:6px;width:260px}
+#lobby{position:absolute;inset:0;background:rgba(0,20,60,.96);display:flex;flex-direction:column;justify-content:center;align-items:center;padding:10px;text-align:center;z-index:20}
+#lobby h2{color:#5f0;margin-bottom:8px;font-size:18px}
+.l-btn{background:#2e8b57;color:#fff;border:3px solid #fff;padding:10px 16px;font-size:15px;font-weight:bold;border-radius:8px;margin:4px;width:270px;cursor:pointer;touch-action:manipulation}
 .l-btn:active{background:#5f0;color:#000}
-#code-in{padding:10px;font-size:20px;width:140px;text-align:center;border:3px solid #5f0;border-radius:8px;background:#000;color:#5f0;font-family:monospace;font-weight:bold}
-#status{margin-top:10px;color:#fc0;font-size:14px;min-height:20px}
+#code-in{padding:8px;font-size:18px;width:130px;text-align:center;border:3px solid #5f0;border-radius:8px;background:#000;color:#5f0;font-family:monospace;font-weight:bold;user-select:text;-webkit-user-select:text}
+#status{margin-top:8px;color:#fc0;font-size:13px;min-height:18px}
 #pad{height:95px;background:#1c1c1c;display:flex;justify-content:space-between;align-items:center;padding:8px 20px}
 .grp{display:flex;gap:12px}
-.b{width:66px;height:66px;background:#333;border:3px solid #888;border-radius:8px;color:#fff;font-size:20px;font-weight:bold;display:flex;justify-content:center;align-items:center}
+.b{width:66px;height:66px;background:#333;border:3px solid #888;border-radius:8px;color:#fff;font-size:20px;font-weight:bold;display:flex;justify-content:center;align-items:center;touch-action:manipulation}
 .b:active{background:#555;border-color:#0f0}
 </style>
 </head>
@@ -27,12 +27,12 @@ canvas{max-width:100%;max-height:100%;display:block;border:3px solid #444}
   <canvas id="c" width="800" height="400"></canvas>
   <div id="lobby">
     <h2>ТАНКИ: КООПЕРАТИВ НА ДВОИХ</h2>
-    <button class="l-btn" id="btn-host">1. СОЗДАТЬ КОМНАТУ (БРИТАНЕЦ)</button>
-    <div style="margin:8px 0;display:flex;gap:8px;align-items:center">
+    <button type="button" class="l-btn" id="btn-host">1. СОЗДАТЬ КОМНАТУ (БРИТАНЕЦ)</button>
+    <div style="margin:6px 0;display:flex;gap:8px;align-items:center">
       <input type="tel" id="code-in" maxlength="4" placeholder="КОД">
-      <button class="l-btn" style="width:130px;margin:0;background:#258" id="btn-join">2. ВОЙТИ</button>
+      <button type="button" class="l-btn" style="width:130px;margin:0;background:#258" id="btn-join">2. ВОЙТИ</button>
     </div>
-    <button class="l-btn" style="background:#555;font-size:14px;padding:8px" id="btn-solo">ИГРАТЬ ОДНОМУ (ТЕСТ)</button>
+    <button type="button" class="l-btn" style="background:#555;font-size:13px;padding:8px" id="btn-solo">ИГРАТЬ ОДНОМУ (ТЕСТ)</button>
     <div id="status">Выберите режим для старта</div>
   </div>
 </div>
@@ -50,7 +50,6 @@ let role='solo',peer=null,conn=null,roomCode='';
 let k={l:0,r:0,j:0,f:0},rk={l:0,r:0,j:0,f:0};
 let tick=0,cam=2200,titleTimer=0,bul=[],ebul=[],gateOpen=0,gateY=0,win=0;
 
-// Игрок 1 (Хост): Британец в панаме | Игрок 2 (Гость): Союзник в зеленой каске
 let p1={x:2800,y:310,vx:0,vy:0,hp:3,g:1,d:-1,cd:0};
 let p2={x:2900,y:315,vx:0,vy:0,hp:3,g:1,d:-1,cd:0,online:0};
 
@@ -68,27 +67,30 @@ function startGame(r){
   titleTimer=150;
 }
 
-// Создание комнаты (Хост)
-document.getElementById('btn-host').onclick=()=>{
+function hostRoom(){
+  if(typeof Peer==='undefined'){
+    statusEl.textContent='Сеть недоступна! Нажмите "ИГРАТЬ ОДНОМУ"';
+    return;
+  }
   roomCode=Math.floor(1000+Math.random()*9000).toString();
-  statusEl.textContent='Подключение к сети...';
+  statusEl.textContent='Подключение к серверу...';
   peer=new Peer('ha-tank-'+roomCode);
   peer.on('open',()=>{
-    statusEl.innerHTML=`КОД КОМНАТЫ: <b style="font-size:22px;color:#5f0">${roomCode}</b><br>Скажите код другу и ждите подключения...`;
     p2.online=1;
     startGame('host');
   });
   peer.on('connection',cConn=>{
     conn=cConn;
-    conn.on('data',data=>{
-      if(data.k)rk=data.k;
-    });
+    conn.on('data',data=>{if(data&&data.k)rk=data.k});
   });
   peer.on('error',err=>{statusEl.textContent='Ошибка сети: '+err.type});
-};
+}
 
-// Вход в комнату друга (Гость)
-document.getElementById('btn-join').onclick=()=>{
+function joinRoom(){
+  if(typeof Peer==='undefined'){
+    statusEl.textContent='Сеть недоступна! Нажмите "ИГРАТЬ ОДНОМУ"';
+    return;
+  }
   let code=document.getElementById('code-in').value.trim();
   if(code.length!==4){statusEl.textContent='Введите 4 цифры кода!';return}
   statusEl.textContent='Поиск комнаты '+code+'...';
@@ -100,15 +102,22 @@ document.getElementById('btn-join').onclick=()=>{
       startGame('guest');
     });
     conn.on('data',state=>{
-      // Гость получает актуальное состояние мира от Хоста
+      if(!state)return;
       p1=state.p1;p2=state.p2;enemies=state.enemies;
       bul=state.bul;ebul=state.ebul;gateOpen=state.gateOpen;gateY=state.gateY;win=state.win;
     });
   });
   peer.on('error',()=>{statusEl.textContent='Комната не найдена! Проверьте код.'});
-};
+}
 
-document.getElementById('btn-solo').onclick=()=>startGame('solo');
+function bindTap(id,fn){
+  const el=document.getElementById(id);
+  el.addEventListener('click',fn);
+  el.addEventListener('touchend',e=>{e.preventDefault();fn()});
+}
+bindTap('btn-host',hostRoom);
+bindTap('btn-join',joinRoom);
+bindTap('btn-solo',()=>startGame('solo'));
 
 function drawHeart(X,Y,full){
   x.fillStyle="#000";
@@ -223,182 +232,183 @@ function drawDoor(dx,dy){
 function drawLevel(){
   x.fillStyle="#6c7854";x.fillRect(0,0,3000,130);
   x.fillStyle="#546044";x.fillRect(0,130,3000,15);
-  x.fillStyle="#5c746c";x.fillRect(0,145,3000,195);
-  x.fillStyle="#c8964c";x.fillRect(0,0,3000,14);
-  x.fillStyle="#1a1814";
-  for(let i=0;i<3000;i+=32){
-x.beginPath();x.moveTo(i,0);x.lineTo(i+16,0);x.lineTo(i+8,14);x.lineTo(i-8,14);x.fill();
+  x.fillStyle="#647c74";x.fillRect(780,135,480,205);
+  drawWaterfall(830,180,48,145);
+  drawWaterfall(930,180,48,145);
+  x.fillStyle="#445650";x.font="bold 24px Courier New";
+  x.fillText("DOCK",1080,205);
+  x.fillStyle="#98aca2";x.font="bold 74px Courier New";
+  x.fillText("05",1140,245);
+
+  x.fillStyle="#546860";x.fillRect(0,110,700,230);
+  drawDoor(560,225);
+  x.fillStyle="#222a28";x.fillRect(110,40,185,300);
+  x.fillStyle="#505c58";x.fillRect(110,40-gateY,185,300);
+  x.strokeStyle="#2a3430";x.lineWidth=4;x.strokeRect(110,40-gateY,185,300);
+
+  x.fillStyle="#34403c";x.fillRect(365,205,28,44);
+  x.fillStyle="#98a89e";x.fillRect(369,209,20,36);
+  x.fillStyle="#222";
+  x.beginPath();x.moveTo(379,212);x.lineTo(385,221);x.lineTo(373,221);x.fill();
+  x.beginPath();x.moveTo(379,241);x.lineTo(385,232);x.lineTo(373,232);x.fill();
+  x.fillStyle="#222";x.fillRect(408,236,18,18);
+  x.fillStyle=gateOpen?"#0f0":"#b22";x.fillRect(411,239,12,12);
+
+  x.fillStyle="#5a7068";x.fillRect(0,340,3000,32);
+  x.fillStyle="#b8d098";
+  for(let i=0;i<3000;i+=65)x.fillRect(i,372,42,5);
+  x.fillStyle="#3a4c44";x.fillRect(0,377,3000,23);
 }
-x.fillStyle="#000";x.fillRect(0,14,3000,3);
-x.fillStyle="#4c625a";x.fillRect(2620,145,380,195);
-drawWaterfall(2680,185,48,140);
-x.fillStyle="#465852";x.fillRect(2300,205,260,135);
-x.fillStyle="#34443e";x.font="bold 38px Courier New";
-x.fillText("46 / / M e l i l l",2315,265);
-x.fillStyle="#688078";x.fillRect(1980,120,140,220);
-x.fillStyle="#94a89e";x.font="bold 72px Courier New";
-x.fillText("15",2010,210);
-drawDoor(1460,225);
-x.fillStyle="#485c54";x.fillRect(1650,180,120,160);
-x.fillStyle="#647c74";x.fillRect(780,135,480,205);
-drawWaterfall(830,180,48,145);
-drawWaterfall(930,180,48,145);
-x.fillStyle="#445650";x.font="bold 24px Courier New";
-x.fillText("DOCK",1080,205);
-x.fillStyle="#98aca2";x.font="bold 74px Courier New";
-x.fillText("05",1140,245);
-x.fillStyle="#546860";x.fillRect(0,110,700,230);
-drawDoor(560,225);
-x.fillStyle="#222a28";x.fillRect(110,40,185,300);
-x.fillStyle="#505c58";x.fillRect(110,40-gateY,185,300);
-x.strokeStyle="#2a3430";x.lineWidth=4;x.strokeRect(110,40-gateY,185,300);
-x.fillStyle="#34403c";x.fillRect(365,205,28,44);
-x.fillStyle="#98a89e";x.fillRect(369,209,20,36);
-x.fillStyle="#222";
-x.beginPath();x.moveTo(379,212);x.lineTo(385,221);x.lineTo(373,221);x.fill();
-x.beginPath();x.moveTo(379,241);x.lineTo(385,232);x.lineTo(373,232);x.fill();
-x.fillStyle="#222";x.fillRect(408,236,18,18);
-x.fillStyle=gateOpen?"#0f0":"#b22";x.fillRect(411,239,12,12);
-x.fillStyle="#5a7068";x.fillRect(0,340,3000,32);
-x.fillStyle="#b8d098";
-for(let i=0;i<3000;i+=65)x.fillRect(i,372,42,5);
-x.fillStyle="#3a4c44";x.fillRect(0,377,3000,23);
-}
+
 function updateTank(pl,ctrl,floorY,shootOffset){
-pl.vx=ctrl.l?-4.0:(ctrl.r?4.0:0);
-if(ctrl.l)pl.d=-1;if(ctrl.r)pl.d=1;
-if(ctrl.j&&pl.g){pl.vy=-10.5;pl.g=0}
-pl.vy+=0.55;pl.x+=pl.vx;pl.y+=pl.vy;
-if(pl.y>=floorY){pl.y=floorY;pl.vy=0;pl.g=1}
-pl.x=Math.max(180,Math.min(2940,pl.x));
-if(ctrl.f&&pl.cd<=0){
-bul.push({x:pl.x+(pl.dshootOffset),y:pl.y-10,vx:pl.d9.5});
-pl.cd=22;
+  pl.vx=ctrl.l?-4.0:(ctrl.r?4.0:0);
+  if(ctrl.l)pl.d=-1;if(ctrl.r)pl.d=1;
+  if(ctrl.j&&pl.g){pl.vy=-10.5;pl.g=0}
+  pl.vy+=0.55;pl.x+=pl.vx;pl.y+=pl.vy;
+  if(pl.y>=floorY){pl.y=floorY;pl.vy=0;pl.g=1}
+  pl.x=Math.max(180,Math.min(2940,pl.x));
+  if(ctrl.f&&pl.cd<=0){
+    bul.push({x:pl.x+(pl.d*shootOffset),y:pl.y-10,vx:pl.d*9.5});
+    pl.cd=22;
+  }
+  if(pl.cd>0)pl.cd--;
 }
-if(pl.cd>0)pl.cd--;
-}
+
 function update(){
-tick++;
-if(titleTimer>0)titleTimer--;
-// Если мы Гость — просто отправляем свои кнопки Хосту и ждем кадр
-if(role==='guest'){
-if(conn&&conn.open)conn.send({k});
-let focusX=p2.hp>0?p2.x:p1.x;
-cam=Math.max(0,Math.min(2200,focusX-500));
-return;
+  tick++;
+  if(titleTimer>0)titleTimer--;
+
+  if(role==='guest'){
+    if(conn&&conn.open)conn.send({k});
+    let focusX=p2.hp>0?p2.x:p1.x;
+    cam=Math.max(0,Math.min(2200,focusX-500));
+    return;
+  }
+
+  if(p1.hp>0)updateTank(p1,k,310,48);
+  if(p2.online&&p2.hp>0)updateTank(p2,rk,315,38);
+
+  let leadX=p1.hp>0?p1.x:p2.x;
+  if(p2.online&&p2.hp>0)leadX=Math.min(leadX,p2.x);
+
+  for(let e of enemies){
+    if(e.hp<=0)continue;
+    if(leadX<e.trigger)e.active=1;
+    if(e.active){
+      if(e.x<leadX-250)e.x+=e.spd;
+      if(--e.cd<=0){
+        e.cd=95;
+        ebul.push({x:e.x+35,y:e.y-10,vx:7.5});
+      }
+    }
+  }
+
+  if(!gateOpen&&(Math.abs(p1.x-415)<55||(p2.online&&Math.abs(p2.x-415)<55))){
+    gateOpen=1;
+  }
+  if(gateOpen&&gateY<260){
+    gateY+=3;
+    if(gateY>=260)win=1;
+  }
+
+  for(let i=bul.length-1;i>=0;i--){
+    let b=bul[i];b.x+=b.vx;
+    if(!gateOpen&&Math.abs(b.x-417)<16&&Math.abs(b.y-245)<20){
+      gateOpen=1;bul.splice(i,1);continue;
+    }
+    for(let e of enemies){
+      if(e.hp>0&&e.active&&Math.abs(b.x-e.x)<34&&Math.abs(b.y-e.y)<22){
+        e.hp--;bul.splice(i,1);break;
+      }
+    }
+    if(b&&Math.abs(b.x-leadX)>750)bul.splice(i,1);
+  }
+
+  for(let i=ebul.length-1;i>=0;i--){
+    let b=ebul[i];b.x+=b.vx;
+    if(p1.hp>0&&Math.abs(b.x-p1.x)<35&&Math.abs(b.y-p1.y)<22){
+      p1.hp--;ebul.splice(i,1);continue;
+    }
+    if(p2.online&&p2.hp>0&&Math.abs(b.x-p2.x)<30&&Math.abs(b.y-p2.y)<20){
+      p2.hp--;ebul.splice(i,1);continue;
+    }
+    if(b&&Math.abs(b.x-leadX)>750)ebul.splice(i,1);
+  }
+
+  if(p1.hp<=0&&(!p2.online||p2.hp<=0)){
+    p1.hp=3;p1.x=2800;
+    if(p2.online){p2.hp=3;p2.x=2900}
+  }
+
+  if(role==='host'&&conn&&conn.open){
+    conn.send({p1,p2,enemies,bul,ebul,gateOpen,gateY,win});
+  }
+
+  let focusX=p1.hp>0?p1.x:p2.x;
+  cam=Math.max(0,Math.min(2200,focusX-500));
 }
-// Хост (или Соло) рассчитывает физику обоих игроков и врагов
-if(p1.hp>0)updateTank(p1,k,310,48);
-if(p2.online&&p2.hp>0)updateTank(p2,rk,315,38);
-let leadX=p1.hp>0?p1.x:p2.x;
-if(p2.online&&p2.hp>0)leadX=Math.min(leadX,p2.x);
-for(let e of enemies){
-if(e.hp<=0)continue;
-if(leadX<e.trigger)e.active=1;
-if(e.active){
-if(e.x<leadX-250)e.x+=e.spd;
-if(--e.cd<=0){
-e.cd=95;
-ebul.push({x:e.x+35,y:e.y-10,vx:7.5});
-}
-}
-}
-// Нажатие красной кнопки у ворот любым из игроков
-if(!gateOpen&&(Math.abs(p1.x-415)<55||(p2.online&&Math.abs(p2.x-415)<55))){
-gateOpen=1;
-}
-if(gateOpen&&gateY<260){
-gateY+=3;
-if(gateY>=260)win=1;
-}
-for(let i=bul.length-1;i>=0;i--){
-let b=bul[i];b.x+=b.vx;
-if(!gateOpen&&Math.abs(b.x-417)<16&&Math.abs(b.y-245)<20){
-gateOpen=1;bul.splice(i,1);continue;
-}
-for(let e of enemies){
-if(e.hp>0&&e.active&&Math.abs(b.x-e.x)<34&&Math.abs(b.y-e.y)<22){
-e.hp--;bul.splice(i,1);break;
-}
-}
-if(b&&Math.abs(b.x-leadX)>750)bul.splice(i,1);
-}
-for(let i=ebul.length-1;i>=0;i--){
-let b=ebul[i];b.x+=b.vx;
-if(p1.hp>0&&Math.abs(b.x-p1.x)<35&&Math.abs(b.y-p1.y)<22){
-p1.hp--;ebul.splice(i,1);continue;
-}
-if(p2.online&&p2.hp>0&&Math.abs(b.x-p2.x)<30&&Math.abs(b.y-p2.y)<20){
-p2.hp--;ebul.splice(i,1);continue;
-}
-if(b&&Math.abs(b.x-leadX)>750)ebul.splice(i,1);
-}
-// Если оба погибли — перезапуск волны
-if(p1.hp<=0&&(!p2.online||p2.hp<=0)){
-p1.hp=3;p1.x=2800;
-if(p2.online){p2.hp=3;p2.x=2900}
-}
-// Отправка состояния Гостю
-if(role==='host'&&conn&&conn.open){
-conn.send({p1,p2,enemies,bul,ebul,gateOpen,gateY,win});
-}
-let focusX=p1.hp>0?p1.x:p2.x;
-cam=Math.max(0,Math.min(2200,focusX-500));
-}
+
 function draw(){
-x.clearRect(0,0,800,400);
-x.save();
-x.translate(-cam,0);
-drawLevel();
-for(let e of enemies){if(e.hp>0)drawItal(e.x,e.y,1,e.type)}
-if(p2.online&&p2.hp>0)drawAlly(p2.x,p2.y,p2.d);
-if(p1.hp>0)drawBrit(p1.x,p1.y,p1.d);
-x.fillStyle="#fc0";
-bul.forEach(b=>x.fillRect(b.x-4,b.y-3,8,6));
-ebul.forEach(b=>x.fillRect(b.x-4,b.y-3,8,6));
-x.restore();
-// Сердечки игроков слева (твои) и врагов справа
-let myHp=role==='guest'?p2.hp:p1.hp;
-for(let i=0;i<3;i++)drawHeart(35+i*42,22,i<myHp);
-let aliveEnemies=enemies.filter(e=>e.hp>0).length;
-let eHearts=Math.ceil((aliveEnemies/enemies.length)3);
-for(let i=0;i<3;i++)drawHeart(635+i42,22,i<eHearts);
-// Плашка с кодом комнаты для Хоста вверху по центру
-if(role==='host'){
-x.fillStyle="rgba(0,0,0,0.6)";x.fillRect(300,18,200,28);
-x.fillStyle="#5f0";x.font="bold 16px Courier New";x.textAlign="center";
-x.fillText(conn&&conn.open?"ДРУГ В ИГРЕ!":"КОД КОМНАТЫ: "+roomCode,400,37);
-x.textAlign="left";
+  x.clearRect(0,0,800,400);
+  x.save();
+  x.translate(-cam,0);
+  drawLevel();
+
+  for(let e of enemies){if(e.hp>0)drawItal(e.x,e.y,1,e.type)}
+  if(p2.online&&p2.hp>0)drawAlly(p2.x,p2.y,p2.d);
+  if(p1.hp>0)drawBrit(p1.x,p1.y,p1.d);
+
+  x.fillStyle="#fc0";
+  bul.forEach(b=>x.fillRect(b.x-4,b.y-3,8,6));
+  ebul.forEach(b=>x.fillRect(b.x-4,b.y-3,8,6));
+  x.restore();
+
+  let myHp=role==='guest'?p2.hp:p1.hp;
+  for(let i=0;i<3;i++)drawHeart(35+i*42,22,i<myHp);
+  let aliveEnemies=enemies.filter(e=>e.hp>0).length;
+  let eHearts=Math.ceil((aliveEnemies/enemies.length)*3);
+  for(let i=0;i<3;i++)drawHeart(635+i*42,22,i<eHearts);
+
+  if(role==='host'){
+    x.fillStyle="rgba(0,0,0,0.65)";x.fillRect(280,18,240,28);
+    x.fillStyle="#5f0";x.font="bold 16px Courier New";x.textAlign="center";
+    x.fillText(conn&&conn.open?"ДРУГ В ИГРЕ!":"КОД КОМНАТЫ: "+roomCode,400,37);
+    x.textAlign="left";
+  }
+
+  if(titleTimer>0){
+    x.font="bold 46px Courier New";x.textAlign="center";
+    x.fillStyle="#000";x.fillText("ПЕРВЫЙ УРОВЕНЬ",404,114);
+    x.fillStyle="#fff";x.fillText("ПЕРВЫЙ УРОВЕНЬ",400,110);
+    x.textAlign="left";
+  }
+
+  if(win){
+    x.fillStyle="rgba(0,0,0,0.75)";x.fillRect(160,150,480,95);
+    x.strokeStyle="#fff";x.lineWidth=3;x.strokeRect(160,150,480,95);
+    x.textAlign="center";
+    x.fillStyle="#5f0";x.font="bold 28px Courier New";
+    x.fillText("ПЕРВЫЙ УРОВЕНЬ ПРОЙДЕН!",400,192);
+    x.fillStyle="#fff";x.font="bold 16px Courier New";
+    x.fillText("Отличная командная работа!",400,224);
+    x.textAlign="left";
+  }
 }
-if(titleTimer>0){
-x.font="bold 46px Courier New";x.textAlign="center";
-x.fillStyle="#000";x.fillText("ПЕРВЫЙ УРОВЕНЬ",404,114);
-x.fillStyle="#fff";x.fillText("ПЕРВЫЙ УРОВЕНЬ",400,110);
-x.textAlign="left";
-}
-if(win){
-x.fillStyle="rgba(0,0,0,0.75)";x.fillRect(160,150,480,95);
-x.strokeStyle="#fff";x.lineWidth=3;x.strokeRect(160,150,480,95);
-x.textAlign="center";
-x.fillStyle="#5f0";x.font="bold 28px Courier New";
-x.fillText("ПЕРВЫЙ УРОВЕНЬ ПРОЙДЕН!",400,192);
-x.fillStyle="#fff";x.font="bold 16px Courier New";
-x.fillText("Отличная командная работа!",400,224);
-x.textAlign="left";
-}
-}
+
 function loop(){update();draw();requestAnimationFrame(loop)}
+
 ['l','r','j','f'].forEach(id=>{
-let el=document.getElementById(id);
-el.onpointerdown=e=>{e.preventDefault();k[id]=1};
-el.onpointerup=e=>{e.preventDefault();k[id]=0};
-el.onpointerleave=()=>k[id]=0;
+  let el=document.getElementById(id);
+  el.onpointerdown=e=>{e.preventDefault();k[id]=1};
+  el.onpointerup=e=>{e.preventDefault();k[id]=0};
+  el.onpointerleave=()=>k[id]=0;
 });
+
 window.onkeydown=e=>{
-if(e.code==='ArrowLeft'||e.code==='KeyA')k.l=1;
-if(e.code==='ArrowRight'||e.code==='KeyD')k.r=1;
-if(e.code==='ArrowUp'||e.code==='KeyW'||e.code==='Space')k.j=1;
-if(e.code==='KeyF'||e.code==='Enter')k.f=1;
+  if(e.code==='ArrowLeft'||e.code==='KeyA')k.l=1;
+  if(e.code==='ArrowRight'||e.code==='KeyD')k.r=1;
+  if(e.code==='ArrowUp'||e.code==='KeyW'||e.code==='Space')k.j=1;
+  if(e.code==='KeyF'||e.code==='Enter')k.f=1;
 };
 window.onkeyup=e=>{
   if(e.code==='ArrowLeft'||e.code==='KeyA')k.l=0;
